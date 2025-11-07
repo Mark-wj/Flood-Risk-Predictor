@@ -2,7 +2,10 @@
 
 > Real-time Machine Learning Dashboard for Climate Action (SDG 13)
 An AI-powered web application that predicts flood risk levels using 6 environmental factors and provides actionable recommendations for disaster preparedness.
-
+![Project Screenshot](./images/Dash1.png)
+![Project Screenshot](./images/Dash2.png)
+![Project Screenshot](./images/Dash3.png)
+![Project Screenshot](./images/Dash4.png)
 ## 🎯 Features
 
 - **Real-time ML Predictions** - Random Forest model trained on 50,000+ real data points
