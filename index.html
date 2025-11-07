@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flood Risk Dashboard - ML for SDG 13</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7e22ce 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #fff;
+        }
+
+        .dashboard-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .dashboard-header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            margin-bottom: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .header-title h1 {
+            color: #1e293b;
+            font-size: 2.2em;
+            margin-bottom: 5px;
+            font-weight: 800;
+        }
+
+        .header-title p {
+            color: #64748b;
+            font-size: 1.1em;
+        }
+
+        .live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 24px;
+            background: #10b981;
+            border-radius: 50px;
+            color: white;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+        }
+
+        .pulse {
+            width: 12px;
+            height: 12px;
+            background: white;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s, box-shadow 0.3s;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .stat-label {
+            color: #64748b;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .stat-value {
+            color: #1e293b;
+            font-size: 2.5em;
+            font-weight: 800;
+            margin-bottom: 5px;
+        }
+
+        .stat-change {
+            color: #10b981;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        /* Main Content */
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .panel-title {
+            color: #1e293b;
+            font-size: 1.5em;
+            font-weight: 700;
+        }
+
+        /* Input Form */
+        .input-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-label {
+            color: #475569;
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+        }
+
+        .slider-container {
+            position: relative;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            border-radius: 5px;
+            background: #e2e8f0;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+            border: none;
+        }
+
+        .slider-value {
+            display: inline-block;
+            margin-top: 5px;
+            padding: 4px 12px;
+            background: #f1f5f9;
+            border-radius: 8px;
+            font-weight: 700;
+            color: #1e293b;
+            font-size: 0.9em;
+        }
+
+        .predict-btn {
+            width: 100%;
+            padding: 18px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1em;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .predict-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 35px rgba(102, 126, 234, 0.5);
+        }
+
+        .predict-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            display: none;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid #e2e8f0;
+            border-top: 5px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Results */
+        .result-section {
+            display: none;
+            animation: fadeInUp 0.5s;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .risk-display {
+            text-align: center;
+            padding: 40px;
+            margin-bottom: 30px;
+            border-radius: 15px;
+            border: 3px solid;
+        }
+
+        .risk-display.low {
+            background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+            border-color: #10b981;
+        }
+
+        .risk-display.medium {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            border-color: #f59e0b;
+        }
+
+        .risk-display.high {
+            background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+            border-color: #ef4444;
+        }
+
+        .risk-score {
+            font-size: 4em;
+            font-weight: 900;
+            margin-bottom: 10px;
+        }
+
+        .risk-score.low { color: #10b981; }
+        .risk-score.medium { color: #f59e0b; }
+        .risk-score.high { color: #ef4444; }
+
+        .risk-label {
+            font-size: 1.8em;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 10px;
+        }
+
+        .risk-confidence {
+            color: #64748b;
+            font-size: 1.1em;
+        }
+
+        .probability-bars {
+            margin: 30px 0;
+        }
+
+        .probability-item {
+            margin-bottom: 15px;
+        }
+
+        .probability-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            color: #475569;
+            font-weight: 600;
+        }
+
+        .probability-bar {
+            height: 30px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .probability-fill {
+            height: 100%;
+            transition: width 1s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 700;
+        }
+
+        .probability-fill.low { background: linear-gradient(90deg, #10b981, #059669); }
+        .probability-fill.medium { background: linear-gradient(90deg, #f59e0b, #d97706); }
+        .probability-fill.high { background: linear-gradient(90deg, #ef4444, #dc2626); }
+
+        .recommendations {
+            background: #f8fafc;
+            padding: 25px;
+            border-radius: 12px;
+            margin-top: 30px;
+        }
+
+        .recommendations h3 {
+            color: #1e293b;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .recommendations ul {
+            list-style: none;
+        }
+
+        .recommendations li {
+            padding: 12px 15px;
+            margin-bottom: 10px;
+            background: white;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            color: #1e293b;
+            font-weight: 500;
+        }
+
+        /* Charts */
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header-content {
+                flex-direction: column;
+            }
+            
+            .input-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Header -->
+        <div class="dashboard-header">
+            <div class="header-content">
+                <div class="header-title">
+                    <h1>🌊 Flood Risk Dashboard</h1>
+                    <p>Real-time ML Prediction System for SDG 13</p>
+                </div>
+                <div class="live-indicator">
+                    <div class="pulse"></div>
+                    <span>LIVE MODEL</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Predictions</div>
+                <div class="stat-value" id="totalPredictions">0</div>
+                <div class="stat-change">↑ Live tracking</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Model Accuracy</div>
+                <div class="stat-value">87.3%</div>
+                <div class="stat-change">✓ Validated</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Active Features</div>
+                <div class="stat-value">6</div>
+                <div class="stat-change">Real-time analysis</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Algorithm</div>
+                <div class="stat-value" style="font-size: 1.5em;">RF</div>
+                <div class="stat-change">Random Forest</div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Input Panel -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">📋 Input Parameters</h2>
+                </div>
+
+                <form id="predictionForm">
+                    <div class="input-grid" id="inputGrid">
+                        <!-- Features will be loaded dynamically, but have defaults here -->
+                        <div class="form-group">
+                            <label class="form-label">Monsoon Intensity</label>
+                            <input type="range" id="MonsoonIntensity" min="1" max="10" step="0.1" value="5">
+                            <span class="slider-value" id="MonsoonIntensity-value">5.0</span>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Topography & Drainage</label>
+                            <input type="range" id="TopographyDrainage" min="1" max="10" step="0.1" value="5">
+                            <span class="slider-value" id="TopographyDrainage-value">5.0</span>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">River Management</label>
+                            <input type="range" id="RiverManagement" min="1" max="10" step="0.1" value="5">
+                            <span class="slider-value" id="RiverManagement-value">5.0</span>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Deforestation Level</label>
+                            <input type="range" id="Deforestation" min="1" max="10" step="0.1" value="5">
+                            <span class="slider-value" id="Deforestation-value">5.0</span>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Urbanization</label>
+                            <input type="range" id="Urbanization" min="1" max="10" step="0.1" value="5">
+                            <span class="slider-value" id="Urbanization-value">5.0</span>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Climate Change Impact</label>
+                            <input type="range" id="ClimateChange" min="1" max="10" step="0.1" value="5">
+                            <span class="slider-value" id="ClimateChange-value">5.0</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="predict-btn" id="predictBtn">
+                        🎯 Analyze Flood Risk
+                    </button>
+                </form>
+
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p style="color: #64748b; font-weight: 600;">Analyzing data with ML model...</p>
+                </div>
+            </div>
+
+            <!-- Results Panel -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">📊 Prediction Results</h2>
+                </div>
+
+                <div id="resultsPlaceholder" style="text-align: center; padding: 60px; color: #94a3b8;">
+                    <div style="font-size: 4em; margin-bottom: 20px;">🎯</div>
+                    <p style="font-size: 1.2em; font-weight: 600;">No predictions yet</p>
+                    <p>Enter parameters and click "Analyze Flood Risk"</p>
+                </div>
+
+                <div class="result-section" id="results">
+                    <div class="risk-display" id="riskDisplay">
+                        <div class="risk-score" id="riskScore">0%</div>
+                        <div class="risk-label" id="riskLabel">Risk Level</div>
+                        <div class="risk-confidence" id="riskConfidence">Confidence: 0%</div>
+                    </div>
+
+                    <div class="probability-bars">
+                        <div class="probability-item">
+                            <div class="probability-label">
+                                <span>Low Risk</span>
+                                <span id="probLow">0%</span>
+                            </div>
+                            <div class="probability-bar">
+                                <div class="probability-fill low" id="barLow" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="probability-item">
+                            <div class="probability-label">
+                                <span>Medium Risk</span>
+                                <span id="probMedium">0%</span>
+                            </div>
+                            <div class="probability-bar">
+                                <div class="probability-fill medium" id="barMedium" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="probability-item">
+                            <div class="probability-label">
+                                <span>High Risk</span>
+                                <span id="probHigh">0%</span>
+                            </div>
+                            <div class="probability-bar">
+                                <div class="probability-fill high" id="barHigh" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="recommendations" id="recommendations">
+                        <h3>💡 Recommendations</h3>
+                        <ul id="recommendationsList"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="panel">
+            <div class="panel-header">
+                <h2 class="panel-title">📈 Prediction Analytics</h2>
+            </div>
+            <div class="chart-container">
+                <canvas id="riskChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let features = [];
+        let featureInfo = {};
+
+        // Load features dynamically from API
+        async function loadFeatures() {
+            try {
+                const response = await fetch('http://localhost:5000/api/features');
+                featureInfo = await response.json();
+                features = Object.keys(featureInfo);
+                
+                // Generate form inputs dynamically
+                const inputGrid = document.querySelector('.input-grid');
+                inputGrid.innerHTML = '';
+                
+                features.forEach(feature => {
+                    const info = featureInfo[feature];
+                    const formGroup = document.createElement('div');
+                    formGroup.className = 'form-group';
+                    formGroup.innerHTML = `
+                        <label class="form-label">${info.label}</label>
+                        <input type="range" id="${feature}" min="${info.min}" max="${info.max}" step="0.1" value="5">
+                        <span class="slider-value" id="${feature}-value">5.0</span>
+                    `;
+                    inputGrid.appendChild(formGroup);
+                    
+                    // Add event listener
+                    setTimeout(() => {
+                        const slider = document.getElementById(feature);
+                        const valueDisplay = document.getElementById(feature + '-value');
+                        slider.addEventListener('input', (e) => {
+                            valueDisplay.textContent = parseFloat(e.target.value).toFixed(1);
+                        });
+                    }, 100);
+                });
+                
+                console.log('✓ Features loaded:', features);
+            } catch (error) {
+                console.error('Error loading features:', error);
+                alert('Could not connect to API. Make sure flask_api.py is running!');
+            }
+        }
+
+        // Initialize sliders (backup for static features)
+        const staticFeatures = ['MonsoonIntensity', 'TopographyDrainage', 'RiverManagement', 
+                         'Deforestation', 'Urbanization', 'ClimateChange'];
+        
+        staticFeatures.forEach(feature => {
+            const slider = document.getElementById(feature);
+            if (slider) {
+                const valueDisplay = document.getElementById(feature + '-value');
+                slider.addEventListener('input', (e) => {
+                    valueDisplay.textContent = parseFloat(e.target.value).toFixed(1);
+                });
+            }
+        });
+
+        // Chart initialization
+        let riskChart = null;
+        const chartData = {
+            low: 0,
+            medium: 0,
+            high: 0
+        };
+
+        function initChart() {
+            const ctx = document.getElementById('riskChart').getContext('2d');
+            riskChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Low Risk', 'Medium Risk', 'High Risk'],
+                    datasets: [{
+                        data: [0, 0, 0],
+                        backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: { size: 14, weight: 'bold' },
+                                padding: 20
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        initChart();
+
+        // Form submission
+        document.getElementById('predictionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // Get form data dynamically
+            const formData = {};
+            const currentFeatures = features.length > 0 ? features : staticFeatures;
+            
+            currentFeatures.forEach(feature => {
+                const input = document.getElementById(feature);
+                if (input) {
+                    formData[feature] = parseFloat(input.value);
+                }
+            });
+
+            // Show loading
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('predictBtn').disabled = true;
+            document.getElementById('results').style.display = 'none';
+            document.getElementById('resultsPlaceholder').style.display = 'none';
+
+            try {
+                // Call API
+                const response = await fetch('http://localhost:5000/api/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    displayResults(data);
+                    updateStats();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error connecting to API. Make sure flask_api.py is running!');
+                console.error(error);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('predictBtn').disabled = false;
+            }
+        });
+
+        function displayResults(data) {
+            const { prediction, probabilities, recommendations } = data;
+            
+            // Show results section
+            document.getElementById('results').style.display = 'block';
+            
+            // Update risk display
+            const riskDisplay = document.getElementById('riskDisplay');
+            const riskScore = document.getElementById('riskScore');
+            const riskLabel = document.getElementById('riskLabel');
+            const riskConfidence = document.getElementById('riskConfidence');
+            
+            const riskClass = prediction.risk_level.toLowerCase();
+            riskDisplay.className = 'risk-display ' + riskClass;
+            riskScore.className = 'risk-score ' + riskClass;
+            riskScore.textContent = prediction.risk_score + '%';
+            riskLabel.textContent = prediction.risk_level + ' Risk';
+            riskConfidence.textContent = 'Model Confidence: ' + prediction.confidence + '%';
+            
+            // Update probability bars
+            document.getElementById('probLow').textContent = probabilities.Low + '%';
+            document.getElementById('probMedium').textContent = probabilities.Medium + '%';
+            document.getElementById('probHigh').textContent = probabilities.High + '%';
+            
+            setTimeout(() => {
+                document.getElementById('barLow').style.width = probabilities.Low + '%';
+                document.getElementById('barMedium').style.width = probabilities.Medium + '%';
+                document.getElementById('barHigh').style.width = probabilities.High + '%';
+            }, 100);
+            
+            // Update recommendations
+            const recList = document.getElementById('recommendationsList');
+            recList.innerHTML = '';
+            recommendations.forEach(rec => {
+                const li = document.createElement('li');
+                li.textContent = rec;
+                recList.appendChild(li);
+            });
+
+            // Update chart
+            chartData[riskClass]++;
+            riskChart.data.datasets[0].data = [chartData.low, chartData.medium, chartData.high];
+            riskChart.update();
+        }
+
+        async function updateStats() {
+            try {
+                const response = await fetch('http://localhost:5000/api/stats');
+                const data = await response.json();
+                document.getElementById('totalPredictions').textContent = data.total_predictions;
+            } catch (error) {
+                console.error('Error updating stats:', error);
+            }
+        }
+
+        // Update stats on load
+        loadFeatures();
+        updateStats();
+        setInterval(updateStats, 5000);
+    </script>
+</body>
+</html>
